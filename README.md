@@ -135,6 +135,79 @@ network changes the signature itself (the phantom-agent source and the
 trading <- HyperliquidTrading$new(testnet = TRUE)
 ```
 
+## Trading-only clients: the key check and the refusal of fund movements
+
+A program that only trades should hold a **trading (agent) key**, not
+the account’s own key, and should be unable to move funds at all. Two
+things in this package enforce that, both with no network call.
+
+**The key check.** `hyperliquid_assert_trading_key()` derives the
+signer’s address from the private key and compares it with the
+configured account address (`HYPERLIQUID_ACCOUNT_ADDRESS`). It refuses
+when they are equal (the key is the account’s main key), and it also
+refuses when it cannot tell: no key, or no account address configured. A
+refusal is a `hyperliquid_trading_key_error` with a `reason` field. Call
+it at program start, before any order. The example uses throwaway keys
+generated on the spot:
+
+``` r
+box::use(
+    hyperliquid[hyperliquid_assert_trading_key, HYPERLIQUID_FUNDS_MOVING_METHODS],
+    openssl[rand_bytes]
+)
+
+throwaway_key <- function() paste0("0x", paste(sprintf("%02x", as.integer(rand_bytes(32L))), collapse = ""))
+address_of <- function(key) ethsign::eth_address(key)
+
+# An agent key acting for a different account: accepted.
+agent <- get_api_keys(private_key = throwaway_key(), account_address = address_of(throwaway_key()))
+hyperliquid_assert_trading_key(agent)
+
+# A key acting for its own address: refused.
+main_key <- throwaway_key()
+main <- get_api_keys(private_key = main_key, account_address = address_of(main_key))
+tryCatch(
+    hyperliquid_assert_trading_key(main),
+    hyperliquid_trading_key_error = function(e) cat("refused:", e$reason, "\n")
+)
+```
+
+    #> refused: signer_is_account
+
+**The refusal.** Build any client with `trading_only = TRUE` and it runs
+that same check at construction (when a key is present) and refuses,
+with a `hyperliquid_funds_movement_refused` error and before anything is
+signed or sent, every action that is not a trading action: the
+transfers, sends and withdrawal of `HyperliquidTransfers` (listed in
+`HYPERLIQUID_FUNDS_MOVING_METHODS`, which includes the sub-account and
+vault transfers) and every other user-signed action (`approve_agent()`,
+`approve_builder_fee()`, `token_delegate()`). Orders, cancels, scheduled
+cancels and leverage and isolated-margin settings are signed as usual.
+The default, `trading_only = FALSE`, changes nothing.
+
+``` r
+transfers <- HyperliquidTransfers$new(keys = agent, trading_only = TRUE)
+tryCatch(
+    transfers$withdraw(amount = 1, destination = address_of(throwaway_key())),
+    hyperliquid_funds_movement_refused = function(e) cat("refused:", e$action_type, "\n")
+)
+HYPERLIQUID_FUNDS_MOVING_METHODS
+```
+
+    #> refused: withdraw3 
+    #> [1] "usd_class_transfer"        "usd_send"                 
+    #> [3] "spot_send"                 "withdraw"                 
+    #> [5] "send_asset"                "sub_account_transfer"     
+    #> [7] "sub_account_spot_transfer" "vault_transfer"
+
+What this does not do: it cannot show that the venue has approved the
+key as an agent, or what the venue lets an agent sign (the official
+client shows only how each action is signed). It stops calls made
+through the public methods; code that reaches into an object’s private
+environment is not stopped. The account holding only the capital the
+program is meant to trade is what bounds the loss if a trading key
+leaks.
+
 ## Disclaimer
 
 This software is provided for educational and research purposes. Trading

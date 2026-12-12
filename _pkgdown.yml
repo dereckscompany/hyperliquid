@@ -29,6 +29,7 @@ reference:
     contents:
       - get_api_keys
       - get_base_url
+      - hyperliquid_assert_trading_key
       - new_cloid
       - as_cloid
       - is_cloid
@@ -51,6 +52,7 @@ reference:
       - time_convert_from_hyperliquid
       - time_convert_to_hyperliquid
       - HYPERLIQUID_INTERVALS
+      - HYPERLIQUID_FUNDS_MOVING_METHODS
 
   - title: Return Shapes
     desc: The data.table shape every method returns

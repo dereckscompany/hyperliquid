@@ -196,3 +196,67 @@ abort_hyperliquid_encoding_error <- function(message, ..., call = rlang::caller_
     call = call
   ))
 }
+
+#' Raise a typed Hyperliquid trading-key error
+#'
+#' Signals a condition classed `c("hyperliquid_trading_key_error",`
+#' `"hyperliquid_error")` (on top of rlang's error classes) when the signing key
+#' cannot be shown to be a separate trading (agent) key: the key's own address
+#' equals the account's address (a master key), no account address is
+#' configured, or there is no key to check. Every one of these is a refusal, so
+#' a check that cannot be completed fails closed. The condition carries a
+#' machine-readable `reason` field (`"no_key"`, `"account_address_missing"` or
+#' `"signer_is_account"`) and, when known, the `signer_address` and
+#' `account_address`; neither is a secret. `hyperliquid_error` is the
+#' connector's DOMAIN root (see [abort_hyperliquid_validation_error]).
+#'
+#' @param message (scalar<character>) the condition message, passed through
+#'   verbatim to [rlang::abort()].
+#' @param ... structured fields stored on the condition, read with `e[["field"]]`.
+#'   Forwarded to [rlang::abort()].
+#' @param call (environment) the environment blamed in the traceback; defaults to
+#'   the caller via [rlang::caller_env()].
+#' @return (class<hyperliquid_error>) never returns normally; signals the classed
+#'   condition described above.
+#' @importFrom rlang abort caller_env
+#' @keywords internal
+#' @noassert
+#' @noRd
+abort_hyperliquid_trading_key_error <- function(message, ..., call = rlang::caller_env()) {
+  return(rlang::abort(
+    message = message,
+    class = c("hyperliquid_trading_key_error", "hyperliquid_error"),
+    ...,
+    call = call
+  ))
+}
+
+#' Raise a typed Hyperliquid funds-movement refusal
+#'
+#' Signals a condition classed `c("hyperliquid_funds_movement_refused",`
+#' `"hyperliquid_error")` (on top of rlang's error classes) when a client built
+#' with `trading_only = TRUE` is asked to sign an action that is not a trading
+#' action: any transfer, send, withdrawal or sub-account or vault move, or any
+#' user-signed action. Nothing is signed and nothing is sent. The condition
+#' carries the refused `action_type` and the `scheme` (`"l1"` or `"user"`).
+#'
+#' @param message (scalar<character>) the condition message, passed through
+#'   verbatim to [rlang::abort()].
+#' @param ... structured fields stored on the condition, read with `e[["field"]]`.
+#'   Forwarded to [rlang::abort()].
+#' @param call (environment) the environment blamed in the traceback; defaults to
+#'   the caller via [rlang::caller_env()].
+#' @return (class<hyperliquid_error>) never returns normally; signals the classed
+#'   condition described above.
+#' @importFrom rlang abort caller_env
+#' @keywords internal
+#' @noassert
+#' @noRd
+abort_hyperliquid_funds_movement_refused <- function(message, ..., call = rlang::caller_env()) {
+  return(rlang::abort(
+    message = message,
+    class = c("hyperliquid_funds_movement_refused", "hyperliquid_error"),
+    ...,
+    call = call
+  ))
+}
