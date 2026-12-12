@@ -120,3 +120,55 @@ GROUPING_VALUES <- c("na", "normalTpsl", "positionTpsl")
 #' @keywords internal
 #' @noRd
 CLOID_PATTERN <- "^0[xX][0-9a-fA-F]{32}$"
+
+#' Hyperliquid Methods That Move Funds
+#'
+#' The public methods of [HyperliquidTransfers] that move money out of, or
+#' within, an account: the spot-to-perp class switch, the dollar, spot and asset
+#' sends, the bridge withdrawal, the sub-account transfers (dollar and spot) and
+#' the vault transfer. A client built with `trading_only = TRUE` (see
+#' [HyperliquidBase]) refuses every one of them with a
+#' `hyperliquid_funds_movement_refused` error, so the object a trading program
+#' is given cannot reach them. A program that wraps the clients can compare its
+#' own public methods with this list to prove none of them is exposed.
+#'
+#' @format A character vector of 8 method names.
+#'
+#' @examples
+#' HYPERLIQUID_FUNDS_MOVING_METHODS
+#'
+#' @export
+HYPERLIQUID_FUNDS_MOVING_METHODS <- c(
+  "usd_class_transfer",
+  "usd_send",
+  "spot_send",
+  "withdraw",
+  "send_asset",
+  "sub_account_transfer",
+  "sub_account_spot_transfer",
+  "vault_transfer"
+)
+
+#' L1 Action Types a Trading-Only Client May Sign
+#'
+#' The exchange-domain (L1) action types a client built with
+#' `trading_only = TRUE` is allowed to sign: placing, modifying and cancelling
+#' orders, scheduling a cancel, and the leverage and isolated-margin settings.
+#' It is an allow-list on purpose: an L1 action type that is not named here, for
+#' example a transfer type added to the package later, is refused, so the guard
+#' fails closed. Every user-signed action is refused outright (the venue's
+#' account-key scheme), whatever its type.
+#'
+#' @format A character vector of 7 wire action types.
+#'
+#' @keywords internal
+#' @noRd
+HYPERLIQUID_TRADING_ACTION_TYPES <- c(
+  "order",
+  "batchModify",
+  "cancel",
+  "cancelByCloid",
+  "scheduleCancel",
+  "updateLeverage",
+  "updateIsolatedMargin"
+)

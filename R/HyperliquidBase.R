@@ -54,6 +54,30 @@
 #' routes by typed error class and manages cooldowns); raise it only for research
 #' and backfill reads.
 #'
+#' ### Trading-only clients
+#' `trading_only = TRUE` builds a client for a program that trades and must never
+#' move funds. It does two things, both before anything is signed or sent:
+#' - **It checks the key.** When a signing key is present, the constructor runs
+#'   [hyperliquid_assert_trading_key()] and aborts with a
+#'   `hyperliquid_trading_key_error` unless the key is a separate trading (agent)
+#'   key, not the account's own key.
+#' - **It refuses every non-trading action.** A trading-only client signs only the
+#'   order-scheme trading actions (place, modify and cancel orders, scheduled
+#'   cancel, leverage and isolated margin; an allow-list, so an action type not
+#'   named is refused). Every user-signed action is refused whatever its type:
+#'   the transfers, sends and withdrawal of [HyperliquidTransfers]
+#'   ([HYPERLIQUID_FUNDS_MOVING_METHODS]) and also `approve_agent()`,
+#'   `approve_builder_fee()` and `token_delegate()`. The vault and sub-account
+#'   transfers use the order signing scheme but are not in the allow-list, so they
+#'   are refused too. A refused call aborts with a
+#'   `hyperliquid_funds_movement_refused` error before any key use or request, in
+#'   sync and async mode alike.
+#'
+#' The default, `trading_only = FALSE`, changes nothing: every method behaves as
+#' it always did. The guard stops calls and mistakes made through the public
+#' methods; it is not a defence against code that reaches into the object's
+#' private environment.
+#'
 #' ### Design
 #' This class is not meant to be instantiated directly. Subclasses (e.g.
 #' `HyperliquidMarketData`, `HyperliquidTrading`) inherit from it and define
@@ -74,6 +98,8 @@
 #' - `.testnet`: Logical; whether the instance targets testnet.
 #' - `.vault_address`: Character or `NULL`; vault/sub-account to act for.
 #' - `.account_address`: Character or `NULL`; master account for an agent wallet.
+#' - `.trading_only`: Logical; whether the instance refuses every non-trading
+#'   action (see **Trading-only clients**).
 #' - `.meta_cache`: List or `NULL`; cached asset-lookup tables (lazy).
 #'
 #' @importFrom R6 R6Class
@@ -100,15 +126,31 @@ HyperliquidBase <- R6::R6Class(
     #'   (`/exchange`) is never auto-retried. Default `1` (no retry). See the
     #'   class **Retries** section for the write-safety carve-out and why live
     #'   trading should leave this at `1`.
+    #' @param trading_only (scalar<logical>) build a client that can only trade:
+    #'   it checks the key with [hyperliquid_assert_trading_key()] (when a key is
+    #'   present) and refuses every transfer, send, withdrawal and other
+    #'   non-trading action with a `hyperliquid_funds_movement_refused` error. See
+    #'   the class **Trading-only clients** section. Default `FALSE`.
     #' @return (class<HyperliquidBase>) invisible self.
     initialize = function(
       keys = get_api_keys(),
       testnet = FALSE,
       async = FALSE,
       vault_address = NULL,
-      max_tries = 1L
+      max_tries = 1L,
+      trading_only = FALSE
     ) {
-      assert_args_HyperliquidBase__initialize(keys, testnet, async, vault_address, max_tries)
+      assert_args_HyperliquidBase__initialize(
+        keys,
+        testnet,
+        async,
+        vault_address,
+        max_tries,
+        trading_only
+      )
+      if (isTRUE(trading_only) && !is.null(keys$private_key)) {
+        hyperliquid_assert_trading_key(keys = keys)
+      }
 
       # Inherit credential storage, the sync/async perform function, base URL,
       # and the .parse_envelope error seam from connectcore::RestClient. The body
@@ -132,6 +174,7 @@ HyperliquidBase <- R6::R6Class(
       private$.testnet <- isTRUE(testnet)
       private$.vault_address <- vault_address
       private$.account_address <- keys$account_address
+      private$.trading_only <- isTRUE(trading_only)
 
       return(invisible(assert_return_HyperliquidBase__initialize(self)))
     },
@@ -196,6 +239,12 @@ HyperliquidBase <- R6::R6Class(
     #'   targets testnet. (`is_async` is inherited from [connectcore::RestClient].)
     testnet = function() {
       return(private$.testnet)
+    },
+
+    #' @field trading_only Logical; read-only flag indicating whether this
+    #'   instance refuses every non-trading action.
+    trading_only = function() {
+      return(private$.trading_only)
     }
   ),
   private = list(
@@ -204,6 +253,7 @@ HyperliquidBase <- R6::R6Class(
     .testnet = FALSE,
     .vault_address = NULL,
     .account_address = NULL,
+    .trading_only = FALSE,
     .meta_cache = NULL,
 
     # Hyperliquid's error envelope, overriding RestClient's default JSON/non-2xx
@@ -270,6 +320,34 @@ HyperliquidBase <- R6::R6Class(
       return(private$.request(payload, signed = TRUE, .parser = .parser, timeout = timeout))
     },
 
+    # Refuse a signed action that a trading-only client must never sign. A no-op
+    # for an ordinary client. `scheme` is "l1" (exchange domain) or "user" (the
+    # account-key scheme): every user-signed action is refused, and an L1 action
+    # is refused unless its type is on the trading allow-list, so an unknown type
+    # fails closed. Called first by both submit helpers, before the key is used.
+    .assert_action_allowed = function(action, scheme) {
+      if (!isTRUE(private$.trading_only)) {
+        return(invisible(TRUE))
+      }
+      action_type <- coalesce_null(action$type, "<none>")
+      allowed <- identical(scheme, "l1") && action_type %in% HYPERLIQUID_TRADING_ACTION_TYPES
+      if (!allowed) {
+        abort_hyperliquid_funds_movement_refused(
+          paste0(
+            "Refused: this client is trading-only and will not sign a '",
+            action_type,
+            "' action (",
+            scheme,
+            " scheme). Transfers, sends, withdrawals and other non-trading actions ",
+            "are not available to a trading program."
+          ),
+          action_type = action_type,
+          scheme = scheme
+        )
+      }
+      return(invisible(TRUE))
+    },
+
     # Abort unless a signing key is present. Signed /exchange actions need the
     # wallet private key; public /info reads do not. Called by both submit
     # helpers so the failure is the same actionable message everywhere.
@@ -290,6 +368,7 @@ HyperliquidBase <- R6::R6Class(
     # into the action hash), and posts the {action, nonce, signature, ...} body.
     # The network is taken from the explicit testnet flag, never URL sniffing.
     .submit_l1 = function(action, .parser = identity, expires_after = NULL, timeout = 30) {
+      private$.assert_action_allowed(action, scheme = "l1")
       private$.require_signing_key()
       nonce <- connectcore::next_nonce()
       is_mainnet <- !private$.testnet
@@ -322,6 +401,7 @@ HyperliquidBase <- R6::R6Class(
     # signed. vaultAddress is null for user-signed actions and expiresAfter is
     # unsupported on them, so both are sent NULL.
     .submit_user = function(action, sign_types, primary_type, .parser = identity, timeout = 30) {
+      private$.assert_action_allowed(action, scheme = "user")
       private$.require_signing_key()
       is_mainnet <- !private$.testnet
       posted_action <- action

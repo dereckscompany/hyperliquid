@@ -67,6 +67,34 @@ routes by typed error class and manages cooldowns); raise it only for research
 and backfill reads.
 }
 
+\subsection{Trading-only clients}{
+
+\code{trading_only = TRUE} builds a client for a program that trades and must never
+move funds. It does two things, both before anything is signed or sent:
+\itemize{
+\item \strong{It checks the key.} When a signing key is present, the constructor runs
+\code{\link[=hyperliquid_assert_trading_key]{hyperliquid_assert_trading_key()}} and aborts with a
+\code{hyperliquid_trading_key_error} unless the key is a separate trading (agent)
+key, not the account's own key.
+\item \strong{It refuses every non-trading action.} A trading-only client signs only the
+order-scheme trading actions (place, modify and cancel orders, scheduled
+cancel, leverage and isolated margin; an allow-list, so an action type not
+named is refused). Every user-signed action is refused whatever its type:
+the transfers, sends and withdrawal of \link{HyperliquidTransfers}
+(\link{HYPERLIQUID_FUNDS_MOVING_METHODS}) and also \code{approve_agent()},
+\code{approve_builder_fee()} and \code{token_delegate()}. The vault and sub-account
+transfers use the order signing scheme but are not in the allow-list, so they
+are refused too. A refused call aborts with a
+\code{hyperliquid_funds_movement_refused} error before any key use or request, in
+sync and async mode alike.
+}
+
+The default, \code{trading_only = FALSE}, changes nothing: every method behaves as
+it always did. The guard stops calls and mistakes made through the public
+methods; it is not a defence against code that reaches into the object's
+private environment.
+}
+
 \subsection{Design}{
 
 This class is not meant to be instantiated directly. Subclasses (e.g.
@@ -91,6 +119,8 @@ key (used to sign /exchange actions), or \code{NULL} when no key is set.
 \item \code{.testnet}: Logical; whether the instance targets testnet.
 \item \code{.vault_address}: Character or \code{NULL}; vault/sub-account to act for.
 \item \code{.account_address}: Character or \code{NULL}; master account for an agent wallet.
+\item \code{.trading_only}: Logical; whether the instance refuses every non-trading
+action (see \strong{Trading-only clients}).
 \item \code{.meta_cache}: List or \code{NULL}; cached asset-lookup tables (lazy).
 }
 }
@@ -103,6 +133,9 @@ key (used to sign /exchange actions), or \code{NULL} when no key is set.
 \describe{
 \item{\code{testnet}}{Logical; read-only flag indicating whether this instance
 targets testnet. (\code{is_async} is inherited from \link[connectcore:RestClient]{connectcore::RestClient}.)}
+
+\item{\code{trading_only}}{Logical; read-only flag indicating whether this
+instance refuses every non-trading action.}
 }
 \if{html}{\out{</div>}}
 }
@@ -128,7 +161,8 @@ Initialise a HyperliquidBase object.
   testnet = FALSE,
   async = FALSE,
   vault_address = NULL,
-  max_tries = 1L
+  max_tries = 1L,
+  trading_only = FALSE
 )}\if{html}{\out{</div>}}
 }
 
@@ -153,6 +187,12 @@ on a transient failure. Retry applies to reads (\verb{/info}) only; a write
 (\verb{/exchange}) is never auto-retried. Default \code{1} (no retry). See the
 class \strong{Retries} section for the write-safety carve-out and why live
 trading should leave this at \code{1}.}
+
+\item{\code{trading_only}}{(scalar<logical>) build a client that can only trade:
+it checks the key with \code{\link[=hyperliquid_assert_trading_key]{hyperliquid_assert_trading_key()}} (when a key is
+present) and refuses every transfer, send, withdrawal and other
+non-trading action with a \code{hyperliquid_funds_movement_refused} error. See
+the class \strong{Trading-only clients} section. Default \code{FALSE}.}
 }
 \if{html}{\out{</div>}}
 }

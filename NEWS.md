@@ -1,3 +1,13 @@
+# hyperliquid (development version)
+
+**A program that trades can now be given a client that is unable to move funds, and a check that its key is a separate trading key and not the account's own key.** Plan 41 work package 6, connector part. Nothing changes for any existing use: the new behaviour is off unless asked for, and the paper-trading configuration (dry run, no signing key) is untouched.
+
+- New `hyperliquid_assert_trading_key()`: derives the signer's address from the private key and compares it with the configured account address, locally with no network call. It refuses (a `hyperliquid_trading_key_error` with a `reason` of `"signer_is_account"`, `"account_address_missing"` or `"no_key"`) when the key is the account's own, and also when the check cannot be completed, so it fails closed. The trading program calls it at start.
+- New `trading_only = FALSE` argument on every client (`HyperliquidBase$new()`). With `TRUE` the constructor runs the key check when a key is present, and every non-trading action is refused with a `hyperliquid_funds_movement_refused` error before any key use or request: all eight methods of `HyperliquidTransfers` (including `sub_account_transfer()`, `sub_account_spot_transfer()` and `vault_transfer()`), and every other user-signed action (`approve_agent()`, `approve_builder_fee()`, `token_delegate()`). L1 actions are an allow-list (orders, cancels, scheduled cancel, leverage, isolated margin), so an unknown action type is refused. Order placement and signing are unchanged; a test shows an order from a trading-only client is byte-identical in its action to a default client's.
+- New exported `HYPERLIQUID_FUNDS_MOVING_METHODS`, the eight method names, for a wrapper to prove its own public surface contains none of them.
+- `README.Rmd` / `README.md`: new section on the key check and the refusal.
+- Not done here (the live image, class B): the trading program must construct its clients with `trading_only = TRUE` and call `hyperliquid_assert_trading_key()` at start.
+
 # hyperliquid 0.7.7
 
 **The README's "Cite as" line named an old version; it now names the current one.** This is a documentation-only release: the line is typed by hand in `README.Rmd` and was left at 0.7.5 when 0.7.6 re-locked against connectcore 0.6.0. Nothing the package does has changed.

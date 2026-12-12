@@ -551,7 +551,7 @@ assert_return_HyperliquidAccount__get_user_vault_equities <- function(value) {
   return(value)
 }
 
-assert_args_HyperliquidBase__initialize <- function(keys, testnet, async, vault_address, max_tries) {
+assert_args_HyperliquidBase__initialize <- function(keys, testnet, async, vault_address, max_tries, trading_only) {
   assert_list(keys)
   assert_scalar_logical(testnet)
   assert_scalar_logical(async)
@@ -560,6 +560,7 @@ assert_args_HyperliquidBase__initialize <- function(keys, testnet, async, vault_
   }
   assert_scalar_integer(max_tries)
   assert_between(max_tries, lower = 1, upper = 10)
+  assert_scalar_logical(trading_only)
   return(invisible(NULL))
 }
 
@@ -1674,6 +1675,21 @@ assert_args_meta_sz_decimals <- function(maps, asset) {
 
 assert_return_meta_sz_decimals <- function(value) {
   assert_scalar_count(value)
+  return(value)
+}
+
+assert_args_hyperliquid_assert_trading_key <- function(keys) {
+  assert_list(keys)
+  return(invisible(NULL))
+}
+
+assert_return_hyperliquid_assert_trading_key <- function(value) {
+  assert_data_table(value)
+  assert_has_columns(value, c("signer_address", "account_address"))
+  assert_character(value[["signer_address"]])
+  assert_no_missing_values(value[["signer_address"]])
+  assert_character(value[["account_address"]])
+  assert_no_missing_values(value[["account_address"]])
   return(value)
 }
 
