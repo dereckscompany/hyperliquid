@@ -182,10 +182,21 @@ HyperliquidBase <- R6::R6Class(
     #' @description
     #' Force a refetch of exchange metadata, replacing the cached asset-lookup
     #' tables. Metadata is otherwise fetched lazily on first need; call this
-    #' after a new asset is listed.
+    #' after a new asset is listed. Strict: a failed re-read (a transport or
+    #' HTTP error, or a reply that is not the documented shape: no `universe`, an
+    #' empty perp `universe`, a malformed entry) raises and leaves the cached
+    #' tables exactly as they were; a `hyperliquid_response_shape_error` for the
+    #' wrong shape. A refresh whose spot universe is empty while the cached
+    #' tables hold spot assets is refused the same way.
     #' @return (class<HyperliquidBase>) invisible self.
     refresh_meta = function() {
-      private$.meta_cache <- private$.fetch_meta_maps()
+      fresh <- private$.fetch_meta_maps()
+      held_spot <- !is.null(private$.meta_cache) && any(unlist(private$.meta_cache$coin_to_asset) >= 10000L)
+      fresh_spot <- any(unlist(fresh$coin_to_asset) >= 10000L)
+      if (held_spot && !fresh_spot) {
+        shape_fail("spotMeta", "the spot universe is empty but spot assets are cached")
+      }
+      private$.meta_cache <- fresh
       return(invisible(assert_return_HyperliquidBase__refresh_meta(self)))
     },
 
@@ -469,6 +480,9 @@ HyperliquidBase <- R6::R6Class(
         .parser = identity,
         is_async = FALSE
       )
+      # Strict: a reply of the wrong shape raises here, before anything is
+      # cached, so a bad refresh can never replace a good map with an empty one.
+      validate_meta_replies(meta, spot_meta)
       return(build_asset_maps(meta, spot_meta))
     }
   )

@@ -230,7 +230,7 @@ account$get_active_asset_data(addr, "BTC")
 HyperliquidMarketData$new()$get_server_time()
 ```
 
-The venue's own pages document `userAbstraction` and `activeAssetData`; they do not list `extraAgents` or `exchangeStatus` (the source of the clock), which third-party references document, so the first read on a real account is what settles those two. To re-read the symbol and asset map after a new listing, call `refresh_meta()` on any client.
+The venue's own pages document `userAbstraction` and `activeAssetData`; they do not list `extraAgents` or `exchangeStatus` (the source of the clock), which third-party references document, so the first read on a real account is what settles those two. To re-read the symbol and asset map after a new listing, call `refresh_meta()` on any client. It is strict: a reply of the wrong shape (no `universe`, an empty one, a malformed entry) raises a `hyperliquid_response_shape_error` and the cached map is kept, as it is for a transport or HTTP failure.
 
 ## Trading (signed)
 

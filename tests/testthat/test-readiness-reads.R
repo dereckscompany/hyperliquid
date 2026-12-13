@@ -545,6 +545,145 @@ test_that("a failed refresh_meta raises and leaves the cached map intact", {
   expect_identical(client$name_to_asset("BTC"), 0L)
 })
 
+# A client that has read a good map (BTC, ETH and one spot pair), then is served
+# `meta` / `spotMeta` replies chosen by the test.
+spot_with_pair <- function() {
+  return(list(
+    tokens = list(
+      list(name = "USDC", index = 0, szDecimals = 8),
+      list(name = "HYPE", index = 1, szDecimals = 2)
+    ),
+    universe = list(list(name = "@1", index = 0, tokens = list(1, 0)))
+  ))
+}
+
+spot_with_universe <- function(universe) {
+  return(list(tokens = spot_with_pair()$tokens, universe = universe))
+}
+
+local_refreshing_client <- function(frame = parent.frame()) {
+  state <- new.env()
+  state$meta <- meta_reply(c("BTC", "ETH"))
+  state$spot <- spot_with_pair()
+  state$n <- 0L
+  httr2::local_mocked_responses(
+    function(req) {
+      state$n <- state$n + 1L
+      if (identical(posted_body(req)$type, "meta")) {
+        return(mk_json_response(state$meta))
+      }
+      return(mk_json_response(state$spot))
+    },
+    env = frame
+  )
+  state$client <- hyperliquid:::HyperliquidAccount$new(keys = no_key())
+  expect_identical(state$client$name_to_asset("ETH"), 1L)
+  expect_identical(state$client$name_to_asset("@1"), 10000L)
+  return(state)
+}
+
+expect_map_kept <- function(state) {
+  before <- state$n
+  expect_identical(state$client$name_to_asset("BTC"), 0L)
+  expect_identical(state$client$name_to_asset("ETH"), 1L)
+  expect_identical(state$client$name_to_asset("@1"), 10000L)
+  expect_identical(state$n, before)
+  return(invisible(NULL))
+}
+
+test_that("a meta reply of the wrong shape raises a classed error and keeps the cached map", {
+  bad_meta <- list(
+    no_universe = list(other = list()),
+    empty_universe = list(universe = list()),
+    universe_not_array = list(universe = list(name = "BTC", szDecimals = 5)),
+    top_level_array = list(),
+    no_name = list(universe = list(list(szDecimals = 5))),
+    name_not_string = list(universe = list(list(name = 7, szDecimals = 5))),
+    empty_name = list(universe = list(list(name = "", szDecimals = 5))),
+    no_sz_decimals = list(universe = list(list(name = "BTC"))),
+    fractional_sz_decimals = list(universe = list(list(name = "BTC", szDecimals = 2.5))),
+    negative_sz_decimals = list(universe = list(list(name = "BTC", szDecimals = -1))),
+    string_sz_decimals = list(universe = list(list(name = "BTC", szDecimals = "5")))
+  )
+  for (case in names(bad_meta)) {
+    state <- local_refreshing_client()
+    state$meta <- bad_meta[[case]]
+    err <- tryCatch(state$client$refresh_meta(), error = function(e) e)
+    expect_s3_class(err, "hyperliquid_response_shape_error")
+    expect_identical(err[["request_type"]], "meta")
+    expect_map_kept(state)
+  }
+})
+
+test_that("a spotMeta reply of the wrong shape raises a classed error and keeps the cached map", {
+  bad_spot <- list(
+    no_tokens = list(universe = list()),
+    no_universe = list(tokens = list()),
+    tokens_not_array = list(tokens = list(name = "USDC"), universe = list()),
+    token_without_index = list(tokens = list(list(name = "USDC", szDecimals = 8)), universe = list()),
+    token_without_sz_decimals = list(tokens = list(list(name = "USDC", index = 0)), universe = list()),
+    pair_with_one_token = spot_with_universe(
+      list(list(name = "@1", index = 0, tokens = list(1)))
+    ),
+    pair_with_string_token = spot_with_universe(
+      list(list(name = "@1", index = 0, tokens = list(1, "0")))
+    ),
+    pair_without_name = spot_with_universe(
+      list(list(index = 0, tokens = list(1, 0)))
+    ),
+    pair_with_string_index = spot_with_universe(
+      list(list(name = "@1", index = "0", tokens = list(1, 0)))
+    )
+  )
+  for (case in names(bad_spot)) {
+    state <- local_refreshing_client()
+    state$spot <- bad_spot[[case]]
+    err <- tryCatch(state$client$refresh_meta(), error = function(e) e)
+    expect_s3_class(err, "hyperliquid_response_shape_error")
+    expect_identical(err[["request_type"]], "spotMeta")
+    expect_map_kept(state)
+  }
+})
+
+test_that("a refresh whose spot universe is empty is refused while spot assets are cached", {
+  state <- local_refreshing_client()
+  state$spot <- list(tokens = list(), universe = list())
+  expect_shape_error(state$client$refresh_meta(), "spotMeta")
+  expect_map_kept(state)
+
+  # A client that never held a spot asset may take an empty spot universe.
+  plain <- local_refreshing_client()
+  plain$spot <- list(tokens = list(), universe = list())
+  fresh <- hyperliquid:::HyperliquidAccount$new(keys = no_key())
+  expect_no_error(fresh$refresh_meta())
+  expect_identical(fresh$name_to_asset("BTC"), 0L)
+})
+
+test_that("a refresh with a good reply after a bad one replaces the map", {
+  state <- local_refreshing_client()
+  state$meta <- list(universe = list())
+  expect_shape_error(state$client$refresh_meta(), "meta")
+  state$meta <- meta_reply(c("BTC", "ETH", "NEW"))
+  expect_no_error(state$client$refresh_meta())
+  expect_identical(state$client$name_to_asset("NEW"), 2L)
+})
+
+test_that("a first lazy fetch of a malformed reply raises and does not cache an empty map", {
+  state <- new.env()
+  state$meta <- list(universe = list())
+  httr2::local_mocked_responses(function(req) {
+    if (identical(posted_body(req)$type, "meta")) {
+      return(mk_json_response(state$meta))
+    }
+    return(mk_json_response(spot_meta_reply()))
+  })
+  client <- hyperliquid:::HyperliquidAccount$new(keys = no_key())
+  expect_shape_error(client$name_to_asset("BTC"), "meta")
+  # Nothing was cached: once the venue answers properly the coin resolves.
+  state$meta <- meta_reply("BTC")
+  expect_identical(client$name_to_asset("BTC"), 0L)
+})
+
 test_that("a trading-only client can refresh its metadata, which signs nothing", {
   throwaway <- paste0("0x", paste(sprintf("%02x", as.integer(openssl::rand_bytes(32L))), collapse = ""))
   master <- tolower(ethsign::eth_address(paste0(

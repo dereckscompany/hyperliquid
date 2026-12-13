@@ -206,7 +206,12 @@ the class \strong{Trading-only clients} section. Default \code{FALSE}.}
 \subsection{Method \code{refresh_meta()}}{
 Force a refetch of exchange metadata, replacing the cached asset-lookup
 tables. Metadata is otherwise fetched lazily on first need; call this
-after a new asset is listed.
+after a new asset is listed. Strict: a failed re-read (a transport or
+HTTP error, or a reply that is not the documented shape: no \code{universe}, an
+empty perp \code{universe}, a malformed entry) raises and leaves the cached
+tables exactly as they were; a \code{hyperliquid_response_shape_error} for the
+wrong shape. A refresh whose spot universe is empty while the cached
+tables hold spot assets is refused the same way.
 \subsection{Usage}{
 \if{html}{\out{<div class="r">}}\preformatted{HyperliquidBase$refresh_meta()}\if{html}{\out{</div>}}
 }
