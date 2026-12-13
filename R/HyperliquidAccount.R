@@ -13,6 +13,19 @@
 #' volume, request rate limit, account role, sub-accounts, single-order status,
 #' and vault equities. Every method is unauthenticated and needs no wallet key.
 #'
+#' ### Readiness reads
+#' Three methods read what a program must know before it trades on an account,
+#' and each signs nothing and needs only the account's address: the account's mode
+#' (`get_user_abstraction()`), its approved trading wallets and when each stops
+#' being valid (`get_extra_agents()`), and the leverage and margin mode set for one
+#' coin whether or not a position is held (`get_active_asset_data()`). They are
+#' **strict readers**: a reply that is not the documented shape (a missing field,
+#' a field of the wrong type, a value outside the documented set, or a reply about
+#' another account or coin) raises a `hyperliquid_response_shape_error` and never
+#' yields a default, because a program that gates a live start on them must fail
+#' closed. The other methods of this class keep their lenient parsers, which map an
+#' absent field to `NA`.
+#'
 #' Inherits from [HyperliquidBase]. All methods support both synchronous and
 #' asynchronous execution depending on the `async` argument at construction; in
 #' async mode each returns a [promises::promise] resolving to the same
@@ -48,6 +61,9 @@
 #' | get_sub_accounts | subAccounts | No |
 #' | get_order_status | orderStatus | No |
 #' | get_user_vault_equities | userVaultEquities | No |
+#' | get_user_abstraction | userAbstraction | No |
+#' | get_extra_agents | extraAgents | No |
+#' | get_active_asset_data | activeAssetData | No |
 #'
 #' @examples
 #' \dontrun{
@@ -506,6 +522,90 @@ HyperliquidAccount <- R6::R6Class(
       return(private$.info(
         list(type = "userVaultEquities", user = address),
         .parser = function(x) assert_return_HyperliquidAccount__get_user_vault_equities(parse_user_vault_equities(x))
+      ))
+    },
+
+    #' @description Retrieve the account's mode (the venue's "user abstraction":
+    #'   standard, unified account, portfolio margin and so on). The reply is read
+    #'   strictly: a string that is not one of the five the venue documents raises a
+    #'   `hyperliquid_response_shape_error`. The string is returned verbatim and is
+    #'   not mapped to a mode name, because the venue's pages do not say which of
+    #'   `"default"` and `"disabled"` is the standard mode.
+    #'
+    #'   Documented at `for-developers/api/info-endpoint`, section "Query a user's
+    #'   abstraction state" (request `{type: "userAbstraction", user}`, reply a bare
+    #'   string).
+    #' @param address (scalar<character>) the account's `0x`-prefixed address.
+    #'   Defaults to the instance's acting address.
+    #' @return (promise<UserAbstraction>) a single-row [data.table::data.table]
+    #'   with `abstraction`, or a promise thereof.
+    get_user_abstraction = function(address = private$.acting_address()) {
+      assert_args_HyperliquidAccount__get_user_abstraction(address)
+      address <- validate_address(address)
+      return(private$.info(
+        list(type = "userAbstraction", user = address),
+        .parser = function(x) assert_return_HyperliquidAccount__get_user_abstraction(parse_user_abstraction(x))
+      ))
+    },
+
+    #' @description Retrieve the trading (agent) wallets the account has approved,
+    #'   one row per wallet, with the time each stops being valid. An account with no
+    #'   approved wallet gives a zero-row table. The reply is read strictly: a reply
+    #'   that is not an array, or an element without `address`, `name` and
+    #'   `validUntil` of the right types, raises a
+    #'   `hyperliquid_response_shape_error`.
+    #'
+    #'   The venue's own documentation does not list this request. It is documented
+    #'   only by third parties (for example
+    #'   `https://docs.chainstack.com/reference/hyperliquid-info-extraagents`:
+    #'   request `{type: "extraAgents", user}`, reply an array of `{name, address,
+    #'   validUntil}`, `validUntil` in epoch milliseconds), and those pages do not say
+    #'   how an unnamed wallet is reported, so an element without a `name` string
+    #'   raises.
+    #' @param address (scalar<character>) the account's `0x`-prefixed address (the
+    #'   master account that approved the wallets, not the wallet's own). Defaults to
+    #'   the instance's acting address.
+    #' @return (promise<ExtraAgent>) a [data.table::data.table], one row per
+    #'   approved wallet (or a promise thereof), with `agent_address`, `name` and
+    #'   `valid_until`.
+    get_extra_agents = function(address = private$.acting_address()) {
+      assert_args_HyperliquidAccount__get_extra_agents(address)
+      address <- validate_address(address)
+      return(private$.info(
+        list(type = "extraAgents", user = address),
+        .parser = function(x) assert_return_HyperliquidAccount__get_extra_agents(parse_extra_agents(x))
+      ))
+    },
+
+    #' @description Retrieve the leverage and margin mode set for one coin,
+    #'   whether or not the account holds a position in it, so that a flat coin on
+    #'   isolated margin can be seen (the positions read shows leverage only for a
+    #'   held position). The reply is read strictly: it must be about the account
+    #'   and the coin asked for, with a documented margin mode and a whole leverage
+    #'   of at least one, else a `hyperliquid_response_shape_error` is raised.
+    #'
+    #'   Documented at `for-developers/api/info-endpoint/perpetuals`, section
+    #'   "Retrieve User's Active Asset Data" (request `{type: "activeAssetData", user,
+    #'   coin}`). The page does not say what leverage it reports for a coin the
+    #'   account has never set, so a first read on the funded account settles it. The
+    #'   two-element `maxTradeSzs` and `availableToTrade` arrays are not returned,
+    #'   because the page does not say which element is which side.
+    #' @param address (scalar<character>) the account's `0x`-prefixed address.
+    #'   Defaults to the instance's acting address.
+    #' @param coin (scalar<character>) the perpetual's name as in
+    #'   `HyperliquidMarketData$get_meta()`, e.g. `"BTC"` (sent as given).
+    #' @return (promise<ActiveAssetData>) a single-row [data.table::data.table]
+    #'   with `coin`, `leverage_type`, `leverage_value`, `leverage_raw_usd` and
+    #'   `mark_px`, or a promise thereof.
+    get_active_asset_data = function(address = private$.acting_address(), coin) {
+      assert_args_HyperliquidAccount__get_active_asset_data(address, coin)
+      address <- validate_address(address)
+      validate_coin(coin)
+      return(private$.info(
+        list(type = "activeAssetData", user = address, coin = coin),
+        .parser = function(x) {
+          return(assert_return_HyperliquidAccount__get_active_asset_data(parse_active_asset_data(x, coin, address)))
+        }
       ))
     }
   )

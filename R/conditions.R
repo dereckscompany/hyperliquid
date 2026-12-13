@@ -260,3 +260,38 @@ abort_hyperliquid_funds_movement_refused <- function(message, ..., call = rlang:
     call = call
   ))
 }
+
+#' Raise a typed Hyperliquid unexpected-reply error
+#'
+#' Signals a condition classed `c("hyperliquid_response_shape_error",`
+#' `"hyperliquid_error")` (on top of rlang's error classes) when a strict reader
+#' meets a reply that is not the documented shape: a missing field, a field of
+#' the wrong type, a value outside the documented set, or a reply that is about
+#' another account or coin than the one asked for. The strict readers (the
+#' account mode, the approved trading wallets, the per-coin leverage and the
+#' venue's clock) never substitute a default for what they cannot read, because
+#' a program that gates a live start on them must fail closed. The condition
+#' carries the `request_type` (the venue's `type` field of the request) and a
+#' `detail` string naming what was wrong. Neither holds a key, a signature or the
+#' reply itself.
+#'
+#' @param message (scalar<character>) the condition message, passed through
+#'   verbatim to [rlang::abort()].
+#' @param ... structured fields stored on the condition, read with `e[["field"]]`.
+#'   Forwarded to [rlang::abort()].
+#' @param call (environment) the environment blamed in the traceback; defaults to
+#'   the caller via [rlang::caller_env()].
+#' @return (class<hyperliquid_error>) never returns normally; signals the classed
+#'   condition described above.
+#' @importFrom rlang abort caller_env
+#' @keywords internal
+#' @noassert
+#' @noRd
+abort_hyperliquid_response_shape_error <- function(message, ..., call = rlang::caller_env()) {
+  return(rlang::abort(
+    message = message,
+    class = c("hyperliquid_response_shape_error", "hyperliquid_error"),
+    ...,
+    call = call
+  ))
+}

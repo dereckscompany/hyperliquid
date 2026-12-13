@@ -336,3 +336,51 @@ empty_dt_funding_history <- function() {
     time = connectcore::ms_to_datetime(numeric(0))
   )[])
 }
+
+#' Typed zero-row user-abstraction schema (`parse_user_abstraction()`).
+#' @keywords internal
+#' @noRd
+#' @noassert
+empty_dt_user_abstraction <- function() {
+  return(data.table::data.table(
+    abstraction = character(0)
+  )[])
+}
+
+#' Typed zero-row approved-trading-wallet schema (`parse_extra_agents()`). The
+#' one reader whose empty reply is legitimate: an account that has approved no
+#' wallet returns an empty array.
+#' @keywords internal
+#' @noRd
+#' @noassert
+empty_dt_extra_agents <- function() {
+  return(data.table::data.table(
+    agent_address = character(0),
+    name = character(0),
+    valid_until = connectcore::ms_to_datetime(numeric(0))
+  )[])
+}
+
+#' Typed zero-row per-coin leverage schema (`parse_active_asset_data()`).
+#' @keywords internal
+#' @noRd
+#' @noassert
+empty_dt_active_asset_data <- function() {
+  return(data.table::data.table(
+    coin = character(0),
+    leverage_type = character(0),
+    leverage_value = numeric(0),
+    leverage_raw_usd = numeric(0),
+    mark_px = numeric(0)
+  )[])
+}
+
+#' Typed zero-row venue-clock schema (`parse_server_time()`).
+#' @keywords internal
+#' @noRd
+#' @noassert
+empty_dt_server_time <- function() {
+  return(data.table::data.table(
+    time = connectcore::ms_to_datetime(numeric(0))
+  )[])
+}

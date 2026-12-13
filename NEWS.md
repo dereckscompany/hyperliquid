@@ -1,5 +1,15 @@
 # hyperliquid (development version)
 
+**Four read-only requests a live start gates on, each strict, with no key and no signing.** Plan 41, the readiness reads. Nothing changes for any existing method: every addition is a new method, and the existing lenient readers are untouched.
+
+- New `HyperliquidAccount$get_user_abstraction()` (request `userAbstraction`, documented on the venue's `for-developers/api/info-endpoint` page): the account's mode as the venue's string, verbatim, one of `"default"`, `"disabled"`, `"unifiedAccount"`, `"portfolioMargin"`, `"dexAbstraction"`. It is not mapped to a mode name, because the venue's pages do not say which string is the standard mode.
+- New `HyperliquidAccount$get_extra_agents()` (request `extraAgents`; not on the venue's own pages, documented by third parties): one row per approved trading wallet with `agent_address`, `name` and `valid_until`; zero rows when none is approved.
+- New `HyperliquidAccount$get_active_asset_data()` (request `activeAssetData`, `for-developers/api/info-endpoint/perpetuals`): the leverage and margin mode set for one coin whether or not a position is held, so that a flat coin on isolated margin can be seen. The reply must be about the account and coin asked for.
+- New `HyperliquidMarketData$get_server_time()` (request `exchangeStatus`, not on the venue's own pages; third parties document its `time` field): the venue's own clock as one UTC `POSIXct`. `get_exchange_status()` is unchanged.
+- The four readers raise a new `hyperliquid_response_shape_error` (a `hyperliquid_error`, carrying `request_type` and `detail`) for a missing field, a field of the wrong type, a value outside the documented set, or a reply about another account or coin. None returns a default. Each has a typed zero-row constructor (`empty_dt_*`), a synthetic fixture and a route in the mock router.
+- `refresh_meta()` (already public on every client) is now covered by tests: it re-reads the symbol and asset map on demand, and a failed refresh leaves the cached map intact.
+- `README.Rmd` / `README.md`: new "Readiness reads" subsection.
+
 **A program that trades can now be given a client that is unable to move funds, and a check that its key is a separate trading key and not the account's own key.** Plan 41 work package 6, connector part. Nothing changes for any existing use: the new behaviour is off unless asked for, and the paper-trading configuration (dry run, no signing key) is untouched.
 
 - New `hyperliquid_assert_trading_key()`: derives the signer's address from the private key and compares it with the configured account address, locally with no network call. It refuses (a `hyperliquid_trading_key_error` with a `reason` of `"signer_is_account"`, `"account_address_missing"` or `"no_key"`) when the key is the account's own, and also when the check cannot be completed, so it fails closed. The trading program calls it at start.

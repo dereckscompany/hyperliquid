@@ -172,3 +172,40 @@ HYPERLIQUID_TRADING_ACTION_TYPES <- c(
   "updateLeverage",
   "updateIsolatedMargin"
 )
+
+#' User-Abstraction (Account Mode) Values the Venue Documents
+#'
+#' The five strings the venue documents as the reply of its `userAbstraction`
+#' request (page `for-developers/api/info-endpoint`, section "Query a user's
+#' abstraction state"). The strict reader of that request accepts exactly these
+#' and raises a `hyperliquid_response_shape_error` on any other string, so a
+#' value added by the venue later is refused and never read as a known mode. The
+#' venue's pages do not say which of `"default"` and `"disabled"` is the
+#' "standard" mode of its account-modes page, so this package does not map the
+#' strings to a mode name: the caller compares the string.
+#'
+#' @format A character vector of 5 documented reply values.
+#'
+#' @keywords internal
+#' @noRd
+HYPERLIQUID_USER_ABSTRACTIONS <- c(
+  "default",
+  "disabled",
+  "unifiedAccount",
+  "portfolioMargin",
+  "dexAbstraction"
+)
+
+#' Margin Modes the Venue Documents for a Coin's Leverage
+#'
+#' The two `leverage.type` strings the venue shows in its `activeAssetData`
+#' reply (page `for-developers/api/info-endpoint/perpetuals`, section "Retrieve
+#' User's Active Asset Data"): `"cross"` and `"isolated"`. The strict reader of
+#' that request accepts exactly these; any other string (for example a
+#' strict-isolated label) raises a `hyperliquid_response_shape_error`.
+#'
+#' @format A character vector of 2 margin-mode strings.
+#'
+#' @keywords internal
+#' @noRd
+HYPERLIQUID_MARGIN_MODES <- c("cross", "isolated")

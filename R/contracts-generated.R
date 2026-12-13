@@ -551,6 +551,57 @@ assert_return_HyperliquidAccount__get_user_vault_equities <- function(value) {
   return(value)
 }
 
+assert_args_HyperliquidAccount__get_user_abstraction <- function(address) {
+  assert_scalar_character(address)
+  return(invisible(NULL))
+}
+
+assert_return_HyperliquidAccount__get_user_abstraction <- function(value) {
+  assert_data_table(value)
+  assert_has_columns(value, c("abstraction"))
+  assert_character(value[["abstraction"]])
+  assert_no_missing_values(value[["abstraction"]])
+  return(value)
+}
+
+assert_args_HyperliquidAccount__get_extra_agents <- function(address) {
+  assert_scalar_character(address)
+  return(invisible(NULL))
+}
+
+assert_return_HyperliquidAccount__get_extra_agents <- function(value) {
+  assert_data_table(value)
+  assert_has_columns(value, c("agent_address", "name", "valid_until"))
+  assert_character(value[["agent_address"]])
+  assert_no_missing_values(value[["agent_address"]])
+  assert_character(value[["name"]])
+  assert_no_missing_values(value[["name"]])
+  assert_datetime(value[["valid_until"]])
+  assert_no_missing_values(value[["valid_until"]])
+  return(value)
+}
+
+assert_args_HyperliquidAccount__get_active_asset_data <- function(address, coin) {
+  assert_scalar_character(address)
+  assert_scalar_character(coin)
+  return(invisible(NULL))
+}
+
+assert_return_HyperliquidAccount__get_active_asset_data <- function(value) {
+  assert_data_table(value)
+  assert_has_columns(value, c("coin", "leverage_type", "leverage_value", "leverage_raw_usd", "mark_px"))
+  assert_character(value[["coin"]])
+  assert_no_missing_values(value[["coin"]])
+  assert_character(value[["leverage_type"]])
+  assert_no_missing_values(value[["leverage_type"]])
+  assert_double(value[["leverage_value"]])
+  assert_no_missing_values(value[["leverage_value"]])
+  assert_double(value[["leverage_raw_usd"]])
+  assert_double(value[["mark_px"]])
+  assert_no_missing_values(value[["mark_px"]])
+  return(value)
+}
+
 assert_args_HyperliquidBase__initialize <- function(keys, testnet, async, vault_address, max_tries, trading_only) {
   assert_list(keys)
   assert_scalar_logical(testnet)
@@ -927,6 +978,14 @@ assert_return_HyperliquidMarketData__get_exchange_status <- function(value) {
   assert_datetime(value[["time"]])
   assert_no_missing_values(value[["time"]])
   assert_character(value[["special_statuses"]])
+  return(value)
+}
+
+assert_return_HyperliquidMarketData__get_server_time <- function(value) {
+  assert_data_table(value)
+  assert_has_columns(value, c("time"))
+  assert_datetime(value[["time"]])
+  assert_no_missing_values(value[["time"]])
   return(value)
 }
 
