@@ -17,6 +17,21 @@ endpoint: perp positions and margin summary, spot balances, open orders
 non-funding ledgers, portfolio value/PnL/volume, fee schedule and daily
 volume, request rate limit, account role, sub-accounts, single-order status,
 and vault equities. Every method is unauthenticated and needs no wallet key.
+}
+
+\subsection{Readiness reads}{
+
+Three methods read what a program must know before it trades on an account,
+and each signs nothing and needs only the account's address: the account's mode
+(\code{get_user_abstraction()}), its approved trading wallets and when each stops
+being valid (\code{get_extra_agents()}), and the leverage and margin mode set for one
+coin whether or not a position is held (\code{get_active_asset_data()}). They are
+\strong{strict readers}: a reply that is not the documented shape (a missing field,
+a field of the wrong type, a value outside the documented set, or a reply about
+another account or coin) raises a \code{hyperliquid_response_shape_error} and never
+yields a default, because a program that gates a live start on them must fail
+closed. The other methods of this class keep their lenient parsers, which map an
+absent field to \code{NA}.
 
 Inherits from \link{HyperliquidBase}. All methods support both synchronous and
 asynchronous execution depending on the \code{async} argument at construction; in
@@ -57,6 +72,9 @@ inspect any other account.
    get_sub_accounts \tab subAccounts \tab No \cr
    get_order_status \tab orderStatus \tab No \cr
    get_user_vault_equities \tab userVaultEquities \tab No \cr
+   get_user_abstraction \tab userAbstraction \tab No \cr
+   get_extra_agents \tab extraAgents \tab No \cr
+   get_active_asset_data \tab activeAssetData \tab No \cr
 }
 
 }
@@ -96,6 +114,9 @@ account$get_user_fills_by_time(addr, start = lubridate::now("UTC") - lubridate::
 \item \href{#method-HyperliquidAccount-get_sub_accounts}{\code{HyperliquidAccount$get_sub_accounts()}}
 \item \href{#method-HyperliquidAccount-get_order_status}{\code{HyperliquidAccount$get_order_status()}}
 \item \href{#method-HyperliquidAccount-get_user_vault_equities}{\code{HyperliquidAccount$get_user_vault_equities()}}
+\item \href{#method-HyperliquidAccount-get_user_abstraction}{\code{HyperliquidAccount$get_user_abstraction()}}
+\item \href{#method-HyperliquidAccount-get_extra_agents}{\code{HyperliquidAccount$get_extra_agents()}}
+\item \href{#method-HyperliquidAccount-get_active_asset_data}{\code{HyperliquidAccount$get_active_asset_data()}}
 \item \href{#method-HyperliquidAccount-clone}{\code{HyperliquidAccount$clone()}}
 }
 }
@@ -722,6 +743,113 @@ Defaults to the instance's acting address.}
 \item equity (numeric) the user's equity in the vault.
 \item locked_until_timestamp (POSIXct) when the equity unlocks.
 }
+}
+}
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-HyperliquidAccount-get_user_abstraction"></a>}}
+\if{latex}{\out{\hypertarget{method-HyperliquidAccount-get_user_abstraction}{}}}
+\subsection{Method \code{get_user_abstraction()}}{
+Retrieve the account's mode (the venue's "user abstraction":
+standard, unified account, portfolio margin and so on). The reply is read
+strictly: a string that is not one of the five the venue documents raises a
+\code{hyperliquid_response_shape_error}. The string is returned verbatim and is
+not mapped to a mode name, because the venue's pages do not say which of
+\code{"default"} and \code{"disabled"} is the standard mode.
+
+Documented at \verb{for-developers/api/info-endpoint}, section "Query a user's
+abstraction state" (request \verb{\{type: "userAbstraction", user\}}, reply a bare
+string).
+\subsection{Usage}{
+\if{html}{\out{<div class="r">}}\preformatted{HyperliquidAccount$get_user_abstraction(address = private$.acting_address())}\if{html}{\out{</div>}}
+}
+
+\subsection{Arguments}{
+\if{html}{\out{<div class="arguments">}}
+\describe{
+\item{\code{address}}{(scalar<character>) the account's \verb{0x}-prefixed address.
+Defaults to the instance's acting address.}
+}
+\if{html}{\out{</div>}}
+}
+\subsection{Returns}{
+(promise<UserAbstraction>) a single-row \link[data.table:data.table]{data.table::data.table}
+with \code{abstraction}, or a promise thereof.
+}
+}
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-HyperliquidAccount-get_extra_agents"></a>}}
+\if{latex}{\out{\hypertarget{method-HyperliquidAccount-get_extra_agents}{}}}
+\subsection{Method \code{get_extra_agents()}}{
+Retrieve the trading (agent) wallets the account has approved,
+one row per wallet, with the time each stops being valid. An account with no
+approved wallet gives a zero-row table. The reply is read strictly: a reply
+that is not an array, or an element without \code{address}, \code{name} and
+\code{validUntil} of the right types, raises a
+\code{hyperliquid_response_shape_error}.
+
+The venue's own documentation does not list this request. It is documented
+only by third parties (for example
+\verb{https://docs.chainstack.com/reference/hyperliquid-info-extraagents}:
+request \verb{\{type: "extraAgents", user\}}, reply an array of \verb{\{name, address, validUntil\}}, \code{validUntil} in epoch milliseconds), and those pages do not say
+how an unnamed wallet is reported, so an element without a \code{name} string
+raises.
+\subsection{Usage}{
+\if{html}{\out{<div class="r">}}\preformatted{HyperliquidAccount$get_extra_agents(address = private$.acting_address())}\if{html}{\out{</div>}}
+}
+
+\subsection{Arguments}{
+\if{html}{\out{<div class="arguments">}}
+\describe{
+\item{\code{address}}{(scalar<character>) the account's \verb{0x}-prefixed address (the
+master account that approved the wallets, not the wallet's own). Defaults to
+the instance's acting address.}
+}
+\if{html}{\out{</div>}}
+}
+\subsection{Returns}{
+(promise<ExtraAgent>) a \link[data.table:data.table]{data.table::data.table}, one row per
+approved wallet (or a promise thereof), with \code{agent_address}, \code{name} and
+\code{valid_until}.
+}
+}
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-HyperliquidAccount-get_active_asset_data"></a>}}
+\if{latex}{\out{\hypertarget{method-HyperliquidAccount-get_active_asset_data}{}}}
+\subsection{Method \code{get_active_asset_data()}}{
+Retrieve the leverage and margin mode set for one coin,
+whether or not the account holds a position in it, so that a flat coin on
+isolated margin can be seen (the positions read shows leverage only for a
+held position). The reply is read strictly: it must be about the account
+and the coin asked for, with a documented margin mode and a whole leverage
+of at least one, else a \code{hyperliquid_response_shape_error} is raised.
+
+Documented at \verb{for-developers/api/info-endpoint/perpetuals}, section
+"Retrieve User's Active Asset Data" (request \verb{\{type: "activeAssetData", user, coin\}}). The page does not say what leverage it reports for a coin the
+account has never set, so a first read on the funded account settles it. The
+two-element \code{maxTradeSzs} and \code{availableToTrade} arrays are not returned,
+because the page does not say which element is which side.
+\subsection{Usage}{
+\if{html}{\out{<div class="r">}}\preformatted{HyperliquidAccount$get_active_asset_data(
+  address = private$.acting_address(),
+  coin
+)}\if{html}{\out{</div>}}
+}
+
+\subsection{Arguments}{
+\if{html}{\out{<div class="arguments">}}
+\describe{
+\item{\code{address}}{(scalar<character>) the account's \verb{0x}-prefixed address.
+Defaults to the instance's acting address.}
+
+\item{\code{coin}}{(scalar<character>) the perpetual's name as in
+\code{HyperliquidMarketData$get_meta()}, e.g. \code{"BTC"} (sent as given).}
+}
+\if{html}{\out{</div>}}
+}
+\subsection{Returns}{
+(promise<ActiveAssetData>) a single-row \link[data.table:data.table]{data.table::data.table}
+with \code{coin}, \code{leverage_type}, \code{leverage_value}, \code{leverage_raw_usd} and
+\code{mark_px}, or a promise thereof.
 }
 }
 \if{html}{\out{<hr>}}

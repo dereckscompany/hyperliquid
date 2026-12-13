@@ -40,6 +40,7 @@
 #' | get_perp_dexs | perpDexs | No |
 #' | get_recent_trades | recentTrades | No |
 #' | get_exchange_status | exchangeStatus | No |
+#' | get_server_time | exchangeStatus | No |
 #'
 #' @examples
 #' \dontrun{
@@ -351,6 +352,27 @@ HyperliquidMarketData <- R6::R6Class(
       return(private$.info(
         list(type = "exchangeStatus"),
         .parser = function(x) assert_return_HyperliquidMarketData__get_exchange_status(parse_exchange_status(x))
+      ))
+    },
+
+    #' @description Retrieve the venue's own clock, one row. A read of the venue's
+    #'   time, for a program that refuses to start when its own clock differs from
+    #'   the venue's by more than a limit. The venue's pages document no time request. This
+    #'   reads the `time` field of the `exchangeStatus` reply (epoch milliseconds),
+    #'   the same request as [get_exchange_status()][HyperliquidMarketData]. The
+    #'   venue's own pages do not list that request or the field; third parties do
+    #'   (for example `https://docs.chainstack.com/reference/hyperliquid-info-exchangestatus`),
+    #'   so a first read settles it. The reply is read strictly: a missing, non-numeric
+    #'   or non-positive `time` raises a `hyperliquid_response_shape_error`
+    #'   ([get_exchange_status()][HyperliquidMarketData] is unchanged).
+    #'   Comparing the time with the local clock is the caller's: the reply carries
+    #'   the network delay, so a skew of a few hundred milliseconds is noise.
+    #' @return (promise<ServerTime>) a single-row [data.table::data.table] with
+    #'   `time`, or a promise thereof.
+    get_server_time = function() {
+      return(private$.info(
+        list(type = "exchangeStatus"),
+        .parser = function(x) assert_return_HyperliquidMarketData__get_server_time(parse_server_time(x))
       ))
     }
   )

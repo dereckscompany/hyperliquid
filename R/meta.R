@@ -4,6 +4,88 @@
 # wiring (.ensure_meta / refresh_meta / resolvers) lives on HyperliquidBase;
 # these are the pure functions it delegates to.
 
+#' Require a Whole, Non-Negative Count in a Metadata Reply
+#'
+#' @param x The value (a JSON number).
+#' @param field The field name, for the message.
+#' @param request_type The venue's `type` string of the request.
+#' @return `x`; raises a `hyperliquid_response_shape_error` unless it is a finite
+#'   whole number of at least zero.
+#' @keywords internal
+#' @noRd
+strict_count <- function(x, field, request_type) {
+  value <- strict_number(x, field, request_type)
+  if (value < 0 || value != floor(value)) {
+    shape_fail(request_type, paste0("field '", field, "' is not a whole number of at least zero"))
+  }
+  return(x)
+}
+
+#' Require a JSON Array in a Metadata Reply
+#'
+#' @param x The value.
+#' @param field The field name, for the message.
+#' @param request_type The venue's `type` string of the request.
+#' @return `x`; raises a `hyperliquid_response_shape_error` unless it is a JSON
+#'   array (an unnamed list, possibly empty).
+#' @keywords internal
+#' @noRd
+strict_array <- function(x, field, request_type) {
+  if (!is.list(x) || !is.null(names(x))) {
+    shape_fail(request_type, paste0("field '", field, "' is not an array"))
+  }
+  return(x)
+}
+
+#' Refuse a Metadata Reply that is Not the Documented Shape
+#'
+#' Checks the two replies `.fetch_meta_maps()` is about to turn into the cached
+#' symbol and asset map, so that a reply of the wrong shape raises a
+#' `hyperliquid_response_shape_error` instead of silently becoming an empty map.
+#' The `meta` reply must carry a non-empty `universe` of perps, each with a
+#' non-empty `name` and a whole `szDecimals`. The `spotMeta` reply must carry a
+#' `tokens` array (each with a whole `index`, a `name` and a whole `szDecimals`)
+#' and a `universe` array (each with a `name`, a whole `index` and two whole
+#' `tokens`); the spot arrays may be empty, which is a venue with no spot pairs.
+#' Whether each pair's token indices appear in `tokens` is not checked.
+#'
+#' @param meta The parsed `{type:"meta"}` response.
+#' @param spot_meta The parsed `{type:"spotMeta"}` response.
+#' @return `TRUE`, invisibly; raises a `hyperliquid_response_shape_error` on any
+#'   other shape.
+#' @keywords internal
+#' @noRd
+validate_meta_replies <- function(meta, spot_meta) {
+  universe <- strict_array(strict_field(meta, "universe", "meta"), "universe", "meta")
+  if (length(universe) == 0L) {
+    shape_fail("meta", "field 'universe' is empty")
+  }
+  for (asset_info in universe) {
+    strict_string(strict_field(asset_info, "name", "meta"), "universe.name", "meta")
+    strict_count(strict_field(asset_info, "szDecimals", "meta"), "universe.szDecimals", "meta")
+  }
+
+  tokens <- strict_array(strict_field(spot_meta, "tokens", "spotMeta"), "tokens", "spotMeta")
+  for (token in tokens) {
+    strict_count(strict_field(token, "index", "spotMeta"), "tokens.index", "spotMeta")
+    strict_string(strict_field(token, "name", "spotMeta"), "tokens.name", "spotMeta")
+    strict_count(strict_field(token, "szDecimals", "spotMeta"), "tokens.szDecimals", "spotMeta")
+  }
+  spot_universe <- strict_array(strict_field(spot_meta, "universe", "spotMeta"), "universe", "spotMeta")
+  for (spot_info in spot_universe) {
+    strict_string(strict_field(spot_info, "name", "spotMeta"), "universe.name", "spotMeta")
+    strict_count(strict_field(spot_info, "index", "spotMeta"), "universe.index", "spotMeta")
+    pair <- strict_array(strict_field(spot_info, "tokens", "spotMeta"), "universe.tokens", "spotMeta")
+    if (length(pair) != 2L) {
+      shape_fail("spotMeta", "a spot pair does not name exactly two tokens")
+    }
+    for (token_index in pair) {
+      strict_count(token_index, "universe.tokens", "spotMeta")
+    }
+  }
+  return(invisible(TRUE))
+}
+
 #' Build the Coin / Name / Asset Lookup Tables
 #'
 #' Mirrors the Python SDK's `Info.__init__` index logic to assemble three maps

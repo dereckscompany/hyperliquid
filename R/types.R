@@ -28,7 +28,8 @@
 #' generate) and no `@exportassert` (nothing to export).
 #'
 #' Shapes: `PerpMeta`, `Candles`, `L2Level`, `Position`, `MarginSummary`,
-#' `Fill`, `OrderResult`, `FundingHistory`, `StakingSummary`, `TransferAck`.
+#' `Fill`, `OrderResult`, `FundingHistory`, `StakingSummary`, `TransferAck`,
+#' `UserAbstraction`, `ExtraAgent`, `ActiveAssetData`, `ServerTime`.
 #'
 #' @name hyperliquid_shapes
 #'
@@ -132,4 +133,29 @@
 #' - status (character) the action status (e.g. `"ok"`).
 #' - response_type (character) the response type discriminator (e.g.
 #'   `"default"`).
+#'
+#' @type UserAbstraction (data.table) the one-row account mode (from
+#'   `parse_user_abstraction()`, a strict reader):
+#' - abstraction (character) the venue's mode string, verbatim: one of
+#'   `"default"`, `"disabled"`, `"unifiedAccount"`, `"portfolioMargin"`,
+#'   `"dexAbstraction"`.
+#'
+#' @type ExtraAgent (data.table) one row per approved trading wallet (from
+#'   `parse_extra_agents()`, a strict reader; zero-row when none is approved):
+#' - agent_address (character) the wallet's lowercase `0x` address.
+#' - name (character) the name given to the wallet (may be empty).
+#' - valid_until (POSIXct) the time the approval stops being valid, UTC.
+#'
+#' @type ActiveAssetData (data.table) the one-row leverage and margin mode set
+#'   for one coin (from `parse_active_asset_data()`, a strict reader):
+#' - coin (character) the coin, as asked for.
+#' - leverage_type (character) the margin mode: `"cross"` or `"isolated"`.
+#' - leverage_value (numeric) the leverage, a whole number of at least one.
+#' - leverage_raw_usd (numeric | NA) the isolated margin's raw USD, `NA` when the
+#'   reply carries none.
+#' - mark_px (numeric) the coin's mark price.
+#'
+#' @type ServerTime (data.table) the one-row venue clock (from
+#'   `parse_server_time()`, a strict reader):
+#' - time (POSIXct) the venue's time, UTC.
 NULL

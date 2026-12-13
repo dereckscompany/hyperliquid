@@ -330,6 +330,55 @@ account$get_user_fills(addr)[, .(coin, side, px, sz, dir, closed_pnl, fee)]
     #> 1:   IOTA    buy 0.045274   371  Open Long          0     0
     #> 2: PENDLE   sell 1.245300   253 Open Short          0     0
 
+### Readiness reads
+
+Four more `/info` reads give a program what it must know before it
+trades on an account. Each signs nothing and needs only the account’s
+address, and each is strict: a reply that is not the documented shape
+raises a `hyperliquid_response_shape_error` and never yields a default,
+so a program that gates a live start on them fails closed.
+
+``` r
+# The account's mode, verbatim from the venue (the package does not map it to a mode name)
+account$get_user_abstraction(addr)
+
+# The trading (agent) wallets the account has approved, and when each stops being valid
+account$get_extra_agents(addr)
+
+# The leverage and margin mode set for one coin, whether or not a position is held
+account$get_active_asset_data(addr, "BTC")
+
+# The venue's own clock, to compare with the local one
+HyperliquidMarketData$new()$get_server_time()
+```
+
+    #>       abstraction
+    #>            <char>
+    #> 1: unifiedAccount
+    #>                                 agent_address             name
+    #>                                        <char>           <char>
+    #> 1: 0x00000000000000000000000000000000000000a1 trading-wallet-a
+    #> 2: 0x00000000000000000000000000000000000000b2 trading-wallet-b
+    #>            valid_until
+    #>                 <POSc>
+    #> 1: 2026-06-21 00:00:00
+    #> 2: 2026-07-02 13:46:40
+    #>      coin leverage_type leverage_value leverage_raw_usd mark_px
+    #>    <char>        <char>          <num>            <num>   <num>
+    #> 1:    BTC         cross              5               NA   60000
+    #>                   time
+    #>                 <POSc>
+    #> 1: 2026-06-07 05:20:34
+
+The venue’s own pages document `userAbstraction` and `activeAssetData`;
+they do not list `extraAgents` or `exchangeStatus` (the source of the
+clock), which third-party references document, so the first read on a
+real account is what settles those two. To re-read the symbol and asset
+map after a new listing, call `refresh_meta()` on any client. It is
+strict: a reply of the wrong shape (no `universe`, an empty one, a
+malformed entry) raises a `hyperliquid_response_shape_error` and the
+cached map is kept, as it is for a transport or HTTP failure.
+
 ## Trading (signed)
 
 `HyperliquidTrading` places, modifies, and cancels orders. Every method

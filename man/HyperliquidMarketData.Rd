@@ -48,6 +48,7 @@ the inherited \code{name_to_coin()}.
    get_perp_dexs \tab perpDexs \tab No \cr
    get_recent_trades \tab recentTrades \tab No \cr
    get_exchange_status \tab exchangeStatus \tab No \cr
+   get_server_time \tab exchangeStatus \tab No \cr
 }
 
 }
@@ -92,6 +93,7 @@ while (!later::loop_empty()) later::run_now()
 \item \href{#method-HyperliquidMarketData-get_perp_dexs}{\code{HyperliquidMarketData$get_perp_dexs()}}
 \item \href{#method-HyperliquidMarketData-get_recent_trades}{\code{HyperliquidMarketData$get_recent_trades()}}
 \item \href{#method-HyperliquidMarketData-get_exchange_status}{\code{HyperliquidMarketData$get_exchange_status()}}
+\item \href{#method-HyperliquidMarketData-get_server_time}{\code{HyperliquidMarketData$get_server_time()}}
 \item \href{#method-HyperliquidMarketData-clone}{\code{HyperliquidMarketData$clone()}}
 }
 }
@@ -464,6 +466,31 @@ promise thereof):
 \item special_statuses (character | NA) any special statuses as a JSON
 string, \code{NA} when absent.
 }
+}
+}
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-HyperliquidMarketData-get_server_time"></a>}}
+\if{latex}{\out{\hypertarget{method-HyperliquidMarketData-get_server_time}{}}}
+\subsection{Method \code{get_server_time()}}{
+Retrieve the venue's own clock, one row. A read of the venue's
+time, for a program that refuses to start when its own clock differs from
+the venue's by more than a limit. The venue's pages document no time request. This
+reads the \code{time} field of the \code{exchangeStatus} reply (epoch milliseconds),
+the same request as \link[=HyperliquidMarketData]{get_exchange_status()}. The
+venue's own pages do not list that request or the field; third parties do
+(for example \verb{https://docs.chainstack.com/reference/hyperliquid-info-exchangestatus}),
+so a first read settles it. The reply is read strictly: a missing, non-numeric
+or non-positive \code{time} raises a \code{hyperliquid_response_shape_error}
+(\link[=HyperliquidMarketData]{get_exchange_status()} is unchanged).
+Comparing the time with the local clock is the caller's: the reply carries
+the network delay, so a skew of a few hundred milliseconds is noise.
+\subsection{Usage}{
+\if{html}{\out{<div class="r">}}\preformatted{HyperliquidMarketData$get_server_time()}\if{html}{\out{</div>}}
+}
+
+\subsection{Returns}{
+(promise<ServerTime>) a single-row \link[data.table:data.table]{data.table::data.table} with
+\code{time}, or a promise thereof.
 }
 }
 \if{html}{\out{<hr>}}

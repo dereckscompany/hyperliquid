@@ -212,6 +212,26 @@ account$get_positions(addr)
 account$get_user_fills(addr)[, .(coin, side, px, sz, dir, closed_pnl, fee)]
 ```
 
+### Readiness reads
+
+Four more `/info` reads give a program what it must know before it trades on an account. Each signs nothing and needs only the account's address, and each is strict: a reply that is not the documented shape raises a `hyperliquid_response_shape_error` and never yields a default, so a program that gates a live start on them fails closed.
+
+```{r account-readiness}
+# The account's mode, verbatim from the venue (the package does not map it to a mode name)
+account$get_user_abstraction(addr)
+
+# The trading (agent) wallets the account has approved, and when each stops being valid
+account$get_extra_agents(addr)
+
+# The leverage and margin mode set for one coin, whether or not a position is held
+account$get_active_asset_data(addr, "BTC")
+
+# The venue's own clock, to compare with the local one
+HyperliquidMarketData$new()$get_server_time()
+```
+
+The venue's own pages document `userAbstraction` and `activeAssetData`; they do not list `extraAgents` or `exchangeStatus` (the source of the clock), which third-party references document, so the first read on a real account is what settles those two. To re-read the symbol and asset map after a new listing, call `refresh_meta()` on any client. It is strict: a reply of the wrong shape (no `universe`, an empty one, a malformed entry) raises a `hyperliquid_response_shape_error` and the cached map is kept, as it is for a transport or HTTP failure.
+
 ## Trading (signed)
 
 `HyperliquidTrading` places, modifies, and cancels orders. Every method signs an `/exchange` action with your wallet key. The calls below run against the mock; against the live API they would place and cancel real orders.

@@ -14,5 +14,6 @@ against these shapes, so there is no \verb{@genassert} (no callable validators t
 generate) and no \verb{@exportassert} (nothing to export).
 
 Shapes: \code{PerpMeta}, \code{Candles}, \code{L2Level}, \code{Position}, \code{MarginSummary},
-\code{Fill}, \code{OrderResult}, \code{FundingHistory}, \code{StakingSummary}, \code{TransferAck}.
+\code{Fill}, \code{OrderResult}, \code{FundingHistory}, \code{StakingSummary}, \code{TransferAck},
+\code{UserAbstraction}, \code{ExtraAgent}, \code{ActiveAssetData}, \code{ServerTime}.
 }

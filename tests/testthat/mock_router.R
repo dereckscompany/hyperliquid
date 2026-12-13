@@ -91,6 +91,9 @@ box::use(
   subAccounts = .fixtures$sub_accounts,
   orderStatus = .fixtures$order_status,
   userVaultEquities = .fixtures$user_vault_equities,
+  userAbstraction = .fixtures$user_abstraction,
+  extraAgents = .fixtures$extra_agents,
+  activeAssetData = .fixtures$active_asset_data,
 
   # ---- Staking ----
   delegatorSummary = .fixtures$delegator_summary,
